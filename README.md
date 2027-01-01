@@ -7,7 +7,7 @@ Mein Trakt nutzt Trakt, wird von Trakt aber weder unterstützt noch zertifiziert
 ## Sensoren
 
 - **Listen:** Kommende Folgen, Kommende Filme, Als Nächstes, Film-Watchlist. Das Attribut `data` hat das Format der Upcoming Media Card.
-- **Statistik:** Gesehene Filme, Gesehene Serien, Gesehene Folgen, Sehzeit.
+- **Statistik:** Gesehene Filme, Gesehene Serien, Gesehene Folgen, Sehzeit. Die fertige Statistik gibt Trakt nur an VIP-Konten heraus; bei allen anderen zählt Mein Trakt den Verlauf. Die Sehzeit ist dann ein Näherungswert aus der üblichen Länge einer Folge.
 
 Titel erscheinen in der Sprache von Home Assistant, wenn Trakt eine Übersetzung hat. Poster speichert Home Assistant zwischen.
 

@@ -15,6 +15,8 @@ type Fetch = Callable[
 ]
 
 PARALLEL_REQUESTS = 4
+PAGE_SIZE = 250
+MAX_PAGES = 100
 FALLBACK_SHOWS = 30
 
 
@@ -47,6 +49,11 @@ class Page:
     total: int
 
 
+def _minutes(items: list[dict[str, Any]], key: str) -> int:
+    """Wiedergaben mal Laufzeit; bei Serien die übliche Länge einer Folge."""
+    return sum(item["plays"] * (item[key].get("runtime") or 0) for item in items)
+
+
 class TraktApi:
     """Liest die Daten eines Trakt-Kontos."""
 
@@ -55,11 +62,12 @@ class TraktApi:
         self._fetch = fetch
         self._headers = {
             "Content-Type": "application/json",
-            "User-Agent": "HomeAssistant-MeinTrakt/1.1.0",
+            "User-Agent": "HomeAssistant-MeinTrakt/1.2.0",
             "trakt-api-key": client_id,
             "trakt-api-version": "2",
         }
         self._slots = asyncio.Semaphore(PARALLEL_REQUESTS)
+        self._counted: tuple[Any, dict[str, Any]] | None = None
 
     async def _get(
         self, path: str, **params: str | int
@@ -86,8 +94,65 @@ class TraktApi:
         return (await self._get("/users/settings"))[0]
 
     async def stats(self) -> dict[str, Any]:
-        """Statistik des Kontos."""
-        return (await self._get("/users/me/stats"))[0]
+        """Statistik des Kontos.
+
+        Die fertige Statistik gibt Trakt nur an VIP-Konten heraus, alle anderen
+        bekommen Nullen. Dann wird wie auf der Trakt-Seite der Verlauf gezählt.
+        """
+        if (await self.settings())["user"]["vip"]:
+            return (await self._get("/users/me/stats"))[0]
+
+        activities, _ = await self._get("/sync/last_activities")
+        state = (activities["movies"], activities["episodes"])
+        if self._counted is None or self._counted[0] != state:
+            self._counted = (state, await self._count_history())
+        return self._counted[1]
+
+    async def _count_history(self) -> dict[str, Any]:
+        movies, shows, episodes = await asyncio.gather(
+            self._watched("movies", "movie"),
+            self._watched("shows", "show"),
+            self._watched_episodes(),
+        )
+        total = max((item.get("total_count") or 0 for item in movies), default=0)
+        if total > len(movies) or len(shows) != len(episodes):
+            raise TraktNoAccessError("Trakt liefert den Verlauf nur unvollständig")
+        return {
+            "movies": {"watched": len(movies), "minutes": _minutes(movies, "movie")},
+            "shows": {"watched": len(shows)},
+            "episodes": {
+                "watched": sum(
+                    len(season) for show in episodes.values() for season in show.values()
+                ),
+                "minutes": _minutes(shows, "show"),
+            },
+        }
+
+    async def _watched(self, kind: str, key: str) -> list[dict[str, Any]]:
+        """Alle gesehenen Filme oder Serien mit Laufzeit."""
+        found: dict[int, dict[str, Any]] = {}
+        for page in range(1, MAX_PAGES + 1):
+            items, _ = await self._get(
+                f"/users/me/watched/{kind}", extended="full", page=page, limit=PAGE_SIZE
+            )
+            known = len(found)
+            found |= {item[key]["ids"]["trakt"]: item for item in items}
+            if len(found) == known:
+                break
+        return list(found.values())
+
+    async def _watched_episodes(self) -> dict[str, dict[str, dict[str, Any]]]:
+        """Gesehene Folgen als Serie -> Staffel -> Folge."""
+        found: dict[str, dict[str, dict[str, Any]]] = {}
+        for page in range(1, MAX_PAGES + 1):
+            shows, _ = await self._get(
+                "/users/me/watched/shows", extended="min", page=page, limit=PAGE_SIZE
+            )
+            known = len(found)
+            found |= shows
+            if len(found) == known:
+                break
+        return found
 
     async def calendar(self, kind: str, start: date, days: int) -> list[dict[str, Any]]:
         """Eigener Kalender; kind ist 'shows' oder 'movies'."""

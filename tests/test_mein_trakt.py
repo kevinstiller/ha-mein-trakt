@@ -23,6 +23,13 @@ def episode(number):
 
 
 STATS = {"movies": {"watched": 3, "minutes": 300}, "shows": {"watched": 2}, "episodes": {"watched": 7, "minutes": 315}}
+HISTORY = {
+    ("movies", "full"): [{"plays": n, "total_count": 3, "movie": {"ids": {"trakt": n}, "runtime": 100}} for n in (1, 2, 3)],
+    ("shows", "full"): [
+        {"plays": 4, "show": {"ids": {"trakt": 1}, "runtime": 45}},
+        {"plays": 1, "show": {"ids": {"trakt": 9}, "runtime": None}}],
+    ("shows", "min"): {"1": {"10": {"100": ["a", "b"], "101": ["a"]}, "11": {"102": ["a"]}}, "9": {"90": {"900": ["a"]}}},
+}
 
 
 def answers():
@@ -40,6 +47,8 @@ def answers():
             {"show": SHOW, "progress": {"next_episode": episode(4)}},
             {"show": SHOW, "progress": {"next_episode": None}}]),
         "/sync/watchlist/movies/added/desc": (200, {"X-Pagination-Item-Count": "42"}, [{"type": "movie", "movie": MOVIE}]),
+        "/users/settings": (200, {}, {"user": {"vip": True}}),
+        "/sync/last_activities": (200, {}, {"movies": {"watched_at": "a"}, "episodes": {"watched_at": "a"}}),
         "/users/me/stats": (200, {}, STATS),
         "/shows/1/translations": (200, {}, [
             {"language": "de", "country": "at", "title": "Die Österreich-Serie"},
@@ -56,18 +65,30 @@ class Test(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.answers = answers()
         self.calls = []
+        self.history = dict(HISTORY)
 
         async def fetch(url, params, headers):
             self.assertEqual(headers["trakt-api-key"], "meine-id")
             self.assertEqual(headers["trakt-api-version"], "2")
             path = url.removeprefix("https://api.trakt.tv")
             self.calls.append(path)
+            if path.startswith("/users/me/watched/"):
+                return 200, {}, self.history_page(path.rpartition("/")[2], params)
             return self.answers[path]
 
         hass = types.SimpleNamespace(config=types.SimpleNamespace(language="de", cache_path=lambda name: name))
         entry = types.SimpleNamespace(options={})
         self.images = ImageCache(hass)
         self.coordinator = TraktCoordinator(hass, entry, TraktApi(fetch, "meine-id"), self.images)
+
+    def history_page(self, kind, params):
+        """Seiten zu je zwei Einträgen, danach leer."""
+        items = self.history[kind, params["extended"]]
+        part = slice((int(params["page"]) - 1) * 2, int(params["page"]) * 2)
+        return dict(list(items.items())[part]) if isinstance(items, dict) else items[part]
+
+    def without_vip(self):
+        self.answers["/users/settings"] = (200, {}, {"user": {"vip": False}})
 
     async def load(self):
         return await self.coordinator._async_update_data()
@@ -121,6 +142,37 @@ class Test(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs(level="WARNING"), self.assertRaises(stubs.UpdateFailed):
             await self.load()
 
+    async def test_without_vip_counts_history(self):
+        self.without_vip()
+        data = await self.load()
+        self.assertEqual(data.stats, {
+            "movies": {"watched": 3, "minutes": 600},
+            "shows": {"watched": 2},
+            "episodes": {"watched": 4, "minutes": 180},
+        })
+        self.assertNotIn("/users/me/stats", self.calls)
+
+    async def test_history_is_counted_again_only_after_changes(self):
+        self.without_vip()
+        await self.load()
+        count = self.calls.count("/users/me/watched/movies")
+        await self.load()
+        self.assertEqual(self.calls.count("/users/me/watched/movies"), count)
+        self.answers["/sync/last_activities"] = (200, {}, {"movies": {"watched_at": "b"}, "episodes": {"watched_at": "a"}})
+        await self.load()
+        self.assertEqual(self.calls.count("/users/me/watched/movies"), 2 * count)
+
+    async def test_truncated_history_gives_no_wrong_numbers(self):
+        self.without_vip()
+        self.history["movies", "full"] = HISTORY["movies", "full"][:2]
+        with self.assertLogs(level="WARNING"):
+            self.assertIsNone((await self.load()).stats)
+
+    async def test_pages_ignored_by_trakt_do_not_loop(self):
+        self.without_vip()
+        self.history_page = lambda kind, params: HISTORY[kind, params["extended"]]
+        self.assertEqual((await self.load()).stats["movies"]["watched"], 3)
+
     async def test_expired_sign_in(self):
         self.answers["/users/me/stats"] = (401, {}, None)
         with self.assertRaises(stubs.ConfigEntryAuthFailed):
@@ -134,7 +186,7 @@ class Test(unittest.IsolatedAsyncioTestCase):
 
     async def test_empty_account(self):
         for path in self.answers:
-            if path != "/users/me/stats":
+            if path not in ("/users/me/stats", "/users/settings"):
                 self.answers[path] = (200, {}, [])
         data = await self.load()
         self.assertEqual(data.up_next.total, 0)
