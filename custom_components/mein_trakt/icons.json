@@ -1,0 +1,14 @@
+{
+  "entity": {
+    "sensor": {
+      "upcoming_episodes": { "default": "mdi:calendar-clock" },
+      "upcoming_movies": { "default": "mdi:movie-open-star" },
+      "up_next": { "default": "mdi:skip-next" },
+      "movie_watchlist": { "default": "mdi:bookmark-multiple" },
+      "movies_watched": { "default": "mdi:movie-check" },
+      "shows_watched": { "default": "mdi:television-classic" },
+      "episodes_watched": { "default": "mdi:television-play" },
+      "watch_time": { "default": "mdi:timer-sand" }
+    }
+  }
+}

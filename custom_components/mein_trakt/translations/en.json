@@ -1,0 +1,65 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Trakt account",
+        "description": "Create your own app at {app_url} and enter `{redirect_url}` as its redirect URI. Then copy the client ID here. No client secret is needed.",
+        "data": {
+          "client_id": "Client ID"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in to Trakt again",
+        "description": "The Trakt sign-in has expired. Your app is at {app_url}, its redirect URI is `{redirect_url}`.",
+        "data": {
+          "client_id": "Client ID"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This Trakt account is already connected.",
+      "cannot_connect": "The Trakt account could not be read. See the log for details.",
+      "reauth_successful": "Sign-in renewed.",
+      "wrong_account": "This is a different Trakt account than the connected one."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Mein Trakt",
+        "data": {
+          "days": "Calendar: days ahead",
+          "max_items": "Maximum entries per list"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "upcoming_episodes": {
+        "name": "Upcoming episodes"
+      },
+      "upcoming_movies": {
+        "name": "Upcoming movies"
+      },
+      "up_next": {
+        "name": "Up next"
+      },
+      "movie_watchlist": {
+        "name": "Movie watchlist"
+      },
+      "movies_watched": {
+        "name": "Movies watched"
+      },
+      "shows_watched": {
+        "name": "Shows watched"
+      },
+      "episodes_watched": {
+        "name": "Episodes watched"
+      },
+      "watch_time": {
+        "name": "Watch time"
+      }
+    }
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Trakt-Konto verbinden",
+        "description": "Lege unter {app_url} eine eigene App an und trage dort als Redirect URI `{redirect_url}` ein. Kopiere danach die Client-ID hierher. Ein Client Secret wird nicht gebraucht.",
+        "data": {
+          "client_id": "Client-ID"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Neu bei Trakt anmelden",
+        "description": "Die Anmeldung bei Trakt ist abgelaufen. Deine App findest du unter {app_url}, die Redirect URI lautet `{redirect_url}`.",
+        "data": {
+          "client_id": "Client-ID"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Dieses Trakt-Konto ist bereits verbunden.",
+      "cannot_connect": "Das Trakt-Konto konnte nicht gelesen werden. Details stehen im Protokoll.",
+      "reauth_successful": "Die Anmeldung wurde erneuert.",
+      "wrong_account": "Das ist ein anderes Trakt-Konto als das bisher verbundene."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Mein Trakt",
+        "data": {
+          "days": "Kalender: Tage im Voraus",
+          "max_items": "Höchstzahl der Einträge je Liste"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "upcoming_episodes": {
+        "name": "Kommende Folgen"
+      },
+      "upcoming_movies": {
+        "name": "Kommende Filme"
+      },
+      "up_next": {
+        "name": "Als Nächstes"
+      },
+      "movie_watchlist": {
+        "name": "Film-Watchlist"
+      },
+      "movies_watched": {
+        "name": "Gesehene Filme"
+      },
+      "shows_watched": {
+        "name": "Gesehene Serien"
+      },
+      "episodes_watched": {
+        "name": "Gesehene Folgen"
+      },
+      "watch_time": {
+        "name": "Sehzeit"
+      }
+    }
+  }
+}
